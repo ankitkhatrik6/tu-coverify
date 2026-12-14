@@ -19,7 +19,7 @@ const execAsync = promisify(exec);
 const MAX_BATCH_STUDENTS = 100;
 const MAX_INDEX_ROWS = 200;
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
-const SUPPORTED_FORMATS = new Set(["pdf", "svg", "png", "typ", "docx"]);
+const SUPPORTED_FORMATS = new Set(["pdf", "svg", "png", "jpg", "typ", "docx"]);
 
 export async function POST(req: NextRequest) {
   const requestBody = await req.clone().json().catch(() => null);
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: "Daily free limit reached",
-          details: `This IP address has reached the 3 free generations limit. Please try again in ~${rateStatus.resetHours} hours.`,
+          details: `This IP address has reached the daily free generation limit. Please try again in ~${rateStatus.resetHours} hours.`,
           rateLimited: true,
           resetHours: rateStatus.resetHours,
         },
