@@ -4,7 +4,7 @@ import { isIP } from "net";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const WINDOW_SECONDS = WINDOW_MS / 1000;
-const MAX_REQUESTS = 3;
+export const MAX_REQUESTS = 15;
 const hasRedisConfig = Boolean(
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
 );
@@ -32,10 +32,12 @@ export async function checkAndRecordIpLimit(request: Request): Promise<{
   const ip = getClientIp(request);
 
   if (!hasRedisConfig) {
-    console.error("IP rate limiter is unavailable: Upstash Redis is not configured.");
+    console.warn(
+      "IP rate limiter is unavailable: Upstash Redis is not configured. Allowing request (fail-open)."
+    );
     return {
-      allowed: false,
-      resetHours: 1,
+      allowed: true,
+      resetHours: 24,
     };
   }
 
@@ -62,9 +64,10 @@ export async function checkAndRecordIpLimit(request: Request): Promise<{
     return { allowed: true, resetHours: 24 };
   } catch (error) {
     console.error("Redis rate limiter unavailable:", error);
+    // Fail open: do not block legitimate users when the rate-limiter store is down.
     return {
-      allowed: false,
-      resetHours: 1,
+      allowed: true,
+      resetHours: 24,
     };
   }
 }

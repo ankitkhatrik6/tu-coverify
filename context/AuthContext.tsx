@@ -28,7 +28,7 @@ import {
   testFirestoreConnection,
 } from "@/lib/firebase";
 
-const DAILY_FREE_LIMIT = 3;
+const DAILY_FREE_LIMIT = 15;
 const STORAGE_KEY = "tu_coverify_gen_timestamps_v1";
 
 interface AuthContextType {
@@ -356,7 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify([Date.now(), Date.now(), Date.now()])
+        JSON.stringify(Array.from({ length: DAILY_FREE_LIMIT }, () => Date.now()))
       );
     } catch {
       // ignore storage error
