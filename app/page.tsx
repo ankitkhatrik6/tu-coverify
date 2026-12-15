@@ -171,6 +171,26 @@ const EMPTY_DEFAULTS: FormData = {
   teacherDepartment: "",
 };
 
+// --- XSS / Filename Sanitization Helpers ---
+// Strip any characters that could be used for path traversal, XSS, or unsafe filenames
+const sanitizeFilename = (input: string): string => {
+  return input
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 80);
+};
+
+// Escape HTML to prevent XSS when rendering user-provided content in the UI
+const escapeHtml = (unsafe: string): string => {
+  return unsafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+};
+
 export default function Home() {
   const {
     user,
@@ -198,8 +218,7 @@ export default function Home() {
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [compiling, setCompiling] = useState<boolean>(false);
   const [compileError, setCompileError] = useState<string>("");
-  const [isDownloading, setIsDownloading] = useState<string | null>(null);
-  const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [isDownloading, setIsDownloading] = useState<Set<string>>(new Set());
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -498,7 +517,8 @@ export default function Home() {
       return;
     }
 
-    setIsDownloading(format);
+    if (isDownloading.has(format)) return;
+    setIsDownloading((prev) => new Set([...prev, format]));
     try {
       const body = documentType === "index"
         ? {
@@ -548,7 +568,11 @@ export default function Home() {
       console.error("Download failed:", err);
       alert("Failed to export. Please try again.");
     } finally {
-      setIsDownloading(null);
+      setIsDownloading((prev) => {
+        const next = new Set(prev);
+        next.delete(format);
+        return next;
+      });
     }
   };
 
@@ -558,7 +582,8 @@ export default function Home() {
       return;
     }
 
-    setIsPrinting(true);
+    if (isDownloading.has("pdf")) return;
+    setIsDownloading((prev) => new Set([...prev, "pdf"]));
     try {
       const body = documentType === "index"
         ? {
@@ -605,6 +630,11 @@ export default function Home() {
         setTimeout(() => {
           document.body.removeChild(iframe);
           URL.revokeObjectURL(url);
+          setIsDownloading((prev) => {
+            const next = new Set(prev);
+            next.delete("pdf");
+            return next;
+          });
         }, 1500);
       };
 
@@ -612,8 +642,11 @@ export default function Home() {
     } catch (err) {
       console.error("Printing failed:", err);
       alert("Failed to print page.");
-    } finally {
-      setIsPrinting(false);
+      setIsDownloading((prev) => {
+        const next = new Set(prev);
+        next.delete("pdf");
+        return next;
+      });
     }
   };
 
@@ -1402,11 +1435,11 @@ export default function Home() {
                 <button
                   id="export-pdf-btn"
                   onClick={() => downloadDocument("pdf")}
-                  disabled={isDownloading !== null || compiling}
+                  disabled={isDownloading.has("pdf") || compiling}
                   className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white p-3 hover:border-black dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 transition-all cursor-pointer group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-50 text-red-600 group-hover:scale-105 transition-transform dark:bg-red-500/10 dark:text-red-400">
-                    {isDownloading === "pdf" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                    {isDownloading.has("pdf") ? <RefreshCw className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
                   </div>
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-900 dark:text-neutral-200">PDF</span>
                   <span className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">Print</span>
@@ -1416,11 +1449,11 @@ export default function Home() {
                 <button
                   id="export-docx-btn"
                   onClick={() => downloadDocument("docx")}
-                  disabled={isDownloading !== null || compiling}
+                  disabled={isDownloading.has("docx") || compiling}
                   className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white p-3 hover:border-black dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 transition-all cursor-pointer group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-600 group-hover:scale-105 transition-transform dark:bg-blue-500/10 dark:text-blue-400">
-                    {isDownloading === "docx" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                    {isDownloading.has("docx") ? <RefreshCw className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
                   </div>
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-900 dark:text-neutral-200">DOCX</span>
                   <span className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">Word</span>
@@ -1430,11 +1463,11 @@ export default function Home() {
                 <button
                   id="export-png-btn"
                   onClick={() => downloadDocument("png")}
-                  disabled={isDownloading !== null || compiling}
+                  disabled={isDownloading.has("png") || compiling}
                   className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white p-3 hover:border-black dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 transition-all cursor-pointer group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform dark:bg-emerald-500/10 dark:text-emerald-400">
-                    {isDownloading === "png" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+                    {isDownloading.has("png") ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
                   </div>
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-900 dark:text-neutral-200">PNG</span>
                   <span className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">Image</span>
@@ -1444,11 +1477,11 @@ export default function Home() {
                 <button
                   id="export-jpg-btn"
                   onClick={() => downloadDocument("jpg")}
-                  disabled={isDownloading !== null || compiling}
+                  disabled={isDownloading.has("jpg") || compiling}
                   className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white p-3 hover:border-black dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 transition-all cursor-pointer group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600 group-hover:scale-105 transition-transform dark:bg-amber-500/10 dark:text-amber-400">
-                    {isDownloading === "jpg" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+                    {isDownloading.has("jpg") ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
                   </div>
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-900 dark:text-neutral-200">JPG</span>
                   <span className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">Web</span>
@@ -1458,11 +1491,11 @@ export default function Home() {
                 <button
                   id="export-typst-btn"
                   onClick={() => downloadDocument("typ")}
-                  disabled={isDownloading !== null || compiling}
+                  disabled={isDownloading.has("typ") || compiling}
                   className="flex flex-col items-center justify-center rounded-xl border border-gray-100 bg-white p-3 hover:border-black dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700 transition-all cursor-pointer group disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-900 group-hover:scale-105 transition-transform dark:bg-zinc-800 dark:text-zinc-100">
-                    {isDownloading === "typ" ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Code className="h-4 w-4" />}
+                    {isDownloading.has("typ") ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Code className="h-4 w-4" />}
                   </div>
                   <span className="mt-2 text-[10px] font-bold uppercase tracking-wider text-gray-900 dark:text-neutral-200">SOURCE</span>
                   <span className="text-[8px] text-gray-400 font-semibold uppercase mt-0.5">Typst</span>
