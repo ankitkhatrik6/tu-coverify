@@ -4,7 +4,7 @@ import { isIP } from "net";
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const WINDOW_SECONDS = WINDOW_MS / 1000;
-export const MAX_REQUESTS = 15;
+export const MAX_REQUESTS = 3;
 const hasRedisConfig = Boolean(
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
 );

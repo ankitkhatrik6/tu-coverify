@@ -15,6 +15,29 @@ import JSZip from "jszip";
 // Disable HMR/Watch options for API-based temporary files
 export const dynamic = "force-dynamic";
 
+// --- CORS & Security Headers ---
+const ALLOWED_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || "*";
+
+function addSecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
+  response.headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+  response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+  response.headers.set("Access-Control-Max-Age", "86400");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  return response;
+}
+
+// Sanitize user-provided strings to prevent XSS and path traversal
+function sanitizeInput(val: any): string {
+  if (val === null || val === undefined) return "";
+  return String(val)
+    .replace(/[<>&"'\/\n\r]/g, "")
+    .trim()
+    .slice(0, 200);
+}
+
 const execAsync = promisify(exec);
 const MAX_BATCH_STUDENTS = 100;
 const MAX_INDEX_ROWS = 200;
@@ -29,14 +52,16 @@ export async function POST(req: NextRequest) {
   if (!isPreview) {
     const rateStatus = await checkAndRecordIpLimit(req);
     if (!rateStatus.allowed) {
-      return NextResponse.json(
-        {
-          error: "Daily free limit reached",
-          details: `This IP address has reached the daily free generation limit. Please try again in ~${rateStatus.resetHours} hours.`,
-          rateLimited: true,
-          resetHours: rateStatus.resetHours,
-        },
-        { status: 429 }
+      return addSecurityHeaders(
+        NextResponse.json(
+          {
+            error: "Daily free limit reached",
+            details: `This IP address has reached the daily free generation limit. Please try again in ~${rateStatus.resetHours} hours.`,
+            rateLimited: true,
+            resetHours: rateStatus.resetHours,
+          },
+          { status: 429 }
+        )
       );
     }
   }
@@ -103,6 +128,26 @@ export async function POST(req: NextRequest) {
 
       format = "pdf",
     } = data;
+
+    // Sanitize all user-provided string inputs to prevent XSS and injection
+    const safeCollegeName = sanitizeInput(collegeName);
+    const safeCollegeLocation = sanitizeInput(collegeLocation);
+    const safeFacultyOrInstitute = sanitizeInput(facultyOrInstitute);
+    const safeSubjectName = sanitizeInput(subjectName);
+    const safeCourseCode = sanitizeInput(courseCode);
+    const safeProgram = sanitizeInput(program);
+    const safeSemester = sanitizeInput(semester);
+    const safeStudentName = sanitizeInput(studentName);
+    const safeRollNumber = sanitizeInput(rollNumber);
+    const safeRegdNumber = sanitizeInput(regdNumber);
+    const safeExamRollNumber = sanitizeInput(examRollNumber);
+    const safeBatch = sanitizeInput(batch);
+    const safeTeacherName = sanitizeInput(teacherName);
+    const safeTeacherDepartment = sanitizeInput(teacherDepartment);
+    const safeIndexTitle = sanitizeInput(indexTitle);
+    const safeCampusName = sanitizeInput(campusName);
+    const safeIssueDate = sanitizeInput(issueDate);
+    const safeMarksheetDivisionRemarks = sanitizeInput(marksheetDivisionRemarks);
 
     if (typeof format !== "string" || !SUPPORTED_FORMATS.has(format)) {
       return NextResponse.json(
@@ -1411,12 +1456,14 @@ ${buildStudentPageMarkup(student)}
 
   } catch (error: any) {
     console.error("Compilation error in API Route:", error);
-    return NextResponse.json(
-      {
-        error: "Compilation failed",
-        details: error.message || String(error),
-      },
-      { status: 500 }
+    return addSecurityHeaders(
+      NextResponse.json(
+        {
+          error: "Compilation failed",
+          details: error.message || String(error),
+        },
+        { status: 500 }
+      )
     );
   } finally {
     // 9. Clean up temporary files asynchronously or in finally block to prevent disk clutter
@@ -1430,4 +1477,9 @@ ${buildStudentPageMarkup(student)}
       }
     }
   }
+}
+
+// Handle CORS preflight requests
+export async function OPTIONS(req: NextRequest) {
+  return addSecurityHeaders(new NextResponse(null, { status: 204 }));
 }

@@ -28,8 +28,8 @@ import {
   testFirestoreConnection,
 } from "@/lib/firebase";
 
-const DAILY_FREE_LIMIT = 15;
-const STORAGE_KEY = "tu_coverify_gen_timestamps_v1";
+const DAILY_FREE_LIMIT = 3;
+const STORAGE_KEY = "tu_coverify_gen_timestamps_v2";
 
 interface AuthContextType {
   user: User | null;

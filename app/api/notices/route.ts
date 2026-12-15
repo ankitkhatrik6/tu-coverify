@@ -11,6 +11,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || "*";
+
+function addCorsHeaders(response: NextResponse): NextResponse {
+  response.headers.set("Access-Control-Allow-Origin", ALLOWED_ORIGIN);
+  response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  return response;
+}
+
 const MAX_QUERY_LENGTH = 200;
 const MAX_DETAIL_URL_LENGTH = 2048;
 
